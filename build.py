@@ -21,7 +21,12 @@ def entries(kind, limit=None):
     out='<ul class="dated-list">'
     for item in sorted(items,key=lambda item:item['date'],reverse=True)[:limit]:
         title=esc(item['title']); url=item.get('url','')
-        if url:
+        anchor = item.get('anchor', '')
+        if anchor and not re.fullmatch(r'[a-z0-9-]+', anchor):
+            raise ValueError('Invalid news anchor')
+        if anchor and limit is not None:
+            title = '<a href="news.html#' + anchor + '">' + title + '</a>'
+        elif url:
             if not url.startswith(('https://','http://')): raise ValueError('News links must use http or https')
             title='<a href="'+esc(url)+'">'+title+'</a>'
         elif item.get('title_link'):
@@ -32,7 +37,8 @@ def entries(kind, limit=None):
             if not label or label not in title:
                 raise ValueError('Title link text must appear in title')
             title = title.replace(label, '<a href="' + esc(link['url']) + '">' + label + '</a>', 1)
-        out+='<li><time datetime="'+esc(item['date'])+'">'+esc(item.get('display_date',item['date']))+'</time><div><span class="entry-title">'+title+'</span>'
+        target = ' id="' + anchor + '" style="scroll-margin-top:150px"' if anchor and limit is None else ''
+        out+='<li'+target+'><time datetime="'+esc(item['date'])+'">'+esc(item.get('display_date',item['date']))+'</time><div><span class="entry-title">'+title+'</span>'
         if item.get('description') and limit is None:
             description = esc(item['description'])
             link = item.get('description_link')
@@ -43,7 +49,7 @@ def entries(kind, limit=None):
                 if label not in description:
                     raise ValueError('Description link text must appear in description')
                 description = description.replace(label, '<a href="' + esc(link['url']) + '">' + label + '</a>', 1)
-            out += '<p>' + description + '</p>'
+            out += '<p>' + description.replace('\n\n', '</p><p>') + '</p>'
         out+='</div></li>'
     return out+'</ul>'
 header=read('header.htm').replace('Web Template 3.0','<span class="lab-name">HAN Lab</span><span class="lab-expansion">Health, Adaptation &amp; Nitrogen</span>')
